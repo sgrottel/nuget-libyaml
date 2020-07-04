@@ -1,6 +1,6 @@
 # libYAML Nuget
 
-TODO
+![Logo](res/logo.png)
 
 Scripting provided to build a nuget for some configurations of libYAML...
 TODO
@@ -17,7 +17,8 @@ Edit `.\libyaml_reference.ps1` for an update of the source files.
 
 A push to the bitbucket repository will trigger Appveyor builds:
 
-TODO
+[![Build status](https://ci.appveyor.com/api/projects/status/ptpr6rm4upna8jfu?svg=true)](https://ci.appveyor.com/project/s_grottel/libyaml-nuget)
+[![Build status](https://ci.appveyor.com/api/projects/status/ptpr6rm4upna8jfu/branch/master?svg=true)](https://ci.appveyor.com/project/s_grottel/libyaml-nuget/branch/master)
 
 As soon as the builds are all completed, run `.\collectArtifactos.ps1` do download the build artifacts for all targets to your local machine.
 
