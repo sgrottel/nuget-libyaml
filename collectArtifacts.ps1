@@ -25,6 +25,7 @@ $history = Invoke-RestMethod -Uri "$appVeyorApi/projects/s_grottel/libyaml-nuget
 # Find build for this commit
 $builds = $history.builds | Where-Object -Property 'status' -eq -value 'success' | Where-Object -Property 'commitId' -eq -Value $commitID
 $buildversion = $builds[0].version
+Set-Content -Path "$binPath\buildversion.txt" -Value $buildversion
 # request build details
 $build = Invoke-RestMethod -Uri "$appVeyorApi/projects/s_grottel/libyaml-nuget/build/$buildversion" -Headers $headers -Method Get
 $jobs = $build.build.jobs | Where-Object -Property 'status' -eq -value 'success'
