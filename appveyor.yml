@@ -97,3 +97,5 @@ test_script:
 
 artifacts:
 - path: .\_install\**\*.*
+- path: .\_clone\License
+- path: .\_clone\ReadMe.md
