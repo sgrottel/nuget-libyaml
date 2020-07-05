@@ -10,9 +10,12 @@ if (-not $commitID) {
 }
 
 # clean bin
-$binPath = "$PSScriptRoot\_install"
-if (!(test-path $binPath)) { New-Item -ItemType Directory -Force -Path $binPath | Out-Null }
-if (test-path $binPath) { remove-item "$binPath\*" -Recurse -Force }
+$instPath = "$PSScriptRoot\_install"
+if (!(test-path $instPath)) { New-Item -ItemType Directory -Force -Path $instPath | Out-Null }
+if (test-path $instPath) { remove-item "$instPath\*" -Recurse -Force }
+$clonePath = "$PSScriptRoot\_clone"
+if (!(test-path $clonePath)) { New-Item -ItemType Directory -Force -Path $clonePath | Out-Null }
+if (test-path $clonePath) { remove-item "$clonePath\*" -Recurse -Force }
 
 # Fetch available builds
 # Setup
@@ -25,7 +28,7 @@ $history = Invoke-RestMethod -Uri "$appVeyorApi/projects/s_grottel/libyaml-nuget
 # Find build for this commit
 $builds = $history.builds | Where-Object -Property 'status' -eq -value 'success' | Where-Object -Property 'commitId' -eq -Value $commitID
 $buildversion = $builds[0].version
-Set-Content -Path "$binPath\buildversion.txt" -Value $buildversion
+Set-Content -Path "$instPath\buildversion.txt" -Value $buildversion
 # request build details
 $build = Invoke-RestMethod -Uri "$appVeyorApi/projects/s_grottel/libyaml-nuget/build/$buildversion" -Headers $headers -Method Get
 $jobs = $build.build.jobs | Where-Object -Property 'status' -eq -value 'success'

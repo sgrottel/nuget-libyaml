@@ -84,6 +84,7 @@ after_build:
     if ($LastExitCode -ne 0) {
         throw "Exec: $ErrorMessage"
     }
+    gci -r *.pdb
     cd..
 
 test_script:
