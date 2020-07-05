@@ -84,7 +84,11 @@ after_build:
     if ($LastExitCode -ne 0) {
         throw "Exec: $ErrorMessage"
     }
-    gci -r *.pdb
+    $yaml = gci -r yaml.pdb
+    if ($yaml -ne $null) {
+        if ($yaml -is [array]) { $yaml = $yaml[0] }
+        copy $yaml "..\_install\$toolset\$architecture\$($env:CONFIGURATION)\lib"
+    }
     cd..
 
 test_script:
