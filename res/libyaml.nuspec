@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2011/10/nuspec.xsd">
+
+	<!-- package metadata -->
+	<metadata>
+		<id>libyaml</id>
+		<version></version>
+		<title>LibYAML</title>
+		<authors>Kirill Simonov, Ingy d&#246;t Net</authors>
+		<owners>Sebastian Grottel</owners>
+		<license type="expression">MIT</license>
+		<projectUrl>https://go.grottel.net/nuget/libYAML</projectUrl>
+		<icon>images\logo.png</icon>
+		<requireLicenseAcceptance>false</requireLicenseAcceptance>
+		<description>
+LibYAML covers presenting and parsing processes. Thus LibYAML defines the following two processors:
+Parser, which takes an input stream of bytes and produces a sequence of parsing events.
+Emitter, which takes a sequence of events and produces a stream of bytes.
+</description>
+		<summary>A C library for parsing and emitting YAML</summary>
+		<!--<releaseNotes></releaseNotes>-->
+		<copyright></copyright>
+		<tags>libyaml yaml native nativepackage</tags>
+	</metadata>
+
+	<!-- content -->
+	<files>
+		<!-- documentation -->
+		<file src="License.txt" target="doc\license.txt" />
+		<file src="..\_clone\ReadMe.md" target="doc\readme.md" />
+		<file src="..\res\logo.png" target="images\logo.png" />
+
+		<!-- includes -->
+		<file src="" target="build\native\include" />
+
+		<!-- VS files -->
+		<file src="libyaml-propertiesui.xml" target="build\native" />
+		<file src="libyaml.targets" target="build\native" />
+
+		<!-- libs -->
+		<!--<file src="" target="build\native\lib" />-->
+
+	</files>
+</package>
