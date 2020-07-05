@@ -66,6 +66,12 @@ $toolsets | foreach {
 		$lib.SetAttribute("src", "v$toolset\$config\lib\yaml.lib")
 		$lib.SetAttribute("target", "build\native\lib\v$toolset\$config")
 		$files.AppendChild($lib) | Out-Null
+		if (Test-Path "$instDir\v$toolset\$config\lib\yaml.pdb") {
+			$lib = $nuspec.CreateElement("file", "http://schemas.microsoft.com/packaging/2011/10/nuspec.xsd")
+			$lib.SetAttribute("src", "v$toolset\$config\lib\yaml.pdb")
+			$lib.SetAttribute("target", "build\native\lib\v$toolset\$config")
+			$files.AppendChild($lib) | Out-Null
+		}
 	}
 }
 
