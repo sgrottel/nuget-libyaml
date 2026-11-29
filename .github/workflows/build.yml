@@ -1,0 +1,75 @@
+# Nuget Lua
+name: MSBuild
+
+on:
+  push:
+    branches: [ "main", "github-actions" ]
+  pull_request:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [ Win32, Win64 ]
+        config: [ Debug, Release ]
+
+    steps:
+    - uses: actions/checkout@v7
+
+    - name: Checkout
+      shell: pwsh
+      run: |
+        . ./libyaml_reference.ps1
+        $targetDir = "ext/libyaml"
+        New-Item -ItemType Directory -Path $targetDir -Force | Out-Null
+        git init $targetDir
+        git -C $targetDir remote add origin $libyaml_git_clone_url
+        git -C $targetDir fetch --depth 1 origin $libyaml_git_hash
+        git -C $targetDir -c advice.detachedHead=false checkout $libyaml_git_hash
+
+    - name: Cmake Config
+      shell: pwsh
+      run: |
+        $targetDir = "ext/libyaml"
+        cd $targetDir
+        $toolset = "v145"
+        $generator = "Visual Studio 18 2026"
+        $architecture = if ("${{ matrix.arch }}" -eq "Win32") { "Win32" } else { "x64" }
+        $buildDir = "build/${{ matrix.arch }}-${{ matrix.config }}"      
+        & cmake -G "$generator" -A "$architecture" -D CMAKE_CONFIGURATION_TYPES="Debug;Release" -D CMAKE_INSTALL_PREFIX="..\_install\$toolset\$architecture\${{ matrix.config }}" -S .
+        if ($LastExitCode -ne 0) {
+          throw "Exec: $ErrorMessage"
+        }
+
+    - name: Cmake Build
+      shell: pwsh
+      run: |
+        $targetDir = "ext/libyaml"
+        cd $targetDir
+        $buildDir = "build/${{ matrix.arch }}-${{ matrix.config }}"      
+        & cmake --build $buildDir --config "${{ matrix.config }}"
+        if ($LastExitCode -ne 0) {
+          throw "Exec: $ErrorMessage"
+        }
+
+    - name: Cmake Install
+      shell: pwsh
+      run: |
+        $targetDir = "ext/libyaml"
+        cd $targetDir
+        $toolset = "v145"
+        $architecture = if ("${{ matrix.arch }}" -eq "Win32") { "Win32" } else { "x64" }
+        & cmake --build . --config "${{ matrix.config }}" --target install
+        if ($LastExitCode -ne 0) {
+          throw "Exec: $ErrorMessage"
+        }
+        $yaml = gci -r yaml.pdb
+        if ($yaml -ne $null) {
+          if ($yaml -is [array]) { $yaml = $yaml[0] }
+          copy $yaml "..\_install\$toolset\$architecture\${{ matrix.config }}\lib"
+        }
