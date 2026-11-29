@@ -17,6 +17,7 @@ jobs:
       matrix:
         arch: [ Win32, Win64 ]
         config: [ Debug, Release ]
+        toolset: [ "v145" ]
 
     steps:
     - uses: actions/checkout@v7
@@ -36,12 +37,10 @@ jobs:
       shell: pwsh
       run: |
         $targetDir = "ext/libyaml"
-        cd $targetDir
-        $toolset = "v145"
         $generator = "Visual Studio 18 2026"
         $architecture = if ("${{ matrix.arch }}" -eq "Win32") { "Win32" } else { "x64" }
         $buildDir = "build/${{ matrix.arch }}-${{ matrix.config }}"      
-        & cmake -G "$generator" -A "$architecture" -D CMAKE_CONFIGURATION_TYPES="Debug;Release" -D CMAKE_INSTALL_PREFIX="..\_install\$toolset\$architecture\${{ matrix.config }}" -S .
+        & cmake -G "$generator" -A "$architecture" -D CMAKE_CONFIGURATION_TYPES="Debug;Release" -D CMAKE_INSTALL_PREFIX="install\${{ matrix.toolset }}\$architecture\${{ matrix.config }}" -S "$targetDir" -B "$buildDir"
         if ($LastExitCode -ne 0) {
           throw "Exec: $ErrorMessage"
         }
@@ -49,8 +48,6 @@ jobs:
     - name: Cmake Build
       shell: pwsh
       run: |
-        $targetDir = "ext/libyaml"
-        cd $targetDir
         $buildDir = "build/${{ matrix.arch }}-${{ matrix.config }}"      
         & cmake --build $buildDir --config "${{ matrix.config }}"
         if ($LastExitCode -ne 0) {
@@ -60,16 +57,14 @@ jobs:
     - name: Cmake Install
       shell: pwsh
       run: |
-        $targetDir = "ext/libyaml"
-        cd $targetDir
-        $toolset = "v145"
-        $architecture = if ("${{ matrix.arch }}" -eq "Win32") { "Win32" } else { "x64" }
-        & cmake --build . --config "${{ matrix.config }}" --target install
+        $buildDir = "build/${{ matrix.arch }}-${{ matrix.config }}"      
+        & cmake --build $buildDir --config "${{ matrix.config }}" --target install
         if ($LastExitCode -ne 0) {
           throw "Exec: $ErrorMessage"
         }
+        $architecture = if ("${{ matrix.arch }}" -eq "Win32") { "Win32" } else { "x64" }
         $yaml = gci -r yaml.pdb
         if ($yaml -ne $null) {
           if ($yaml -is [array]) { $yaml = $yaml[0] }
-          copy $yaml "..\_install\$toolset\$architecture\${{ matrix.config }}\lib"
+          copy $yaml "..\_install\ ${{ matrix.toolset }}\$architecture\${{ matrix.config }}\lib"
         }
