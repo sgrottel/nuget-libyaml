@@ -17,7 +17,7 @@ jobs:
       matrix:
         arch: [ Win32, Win64 ]
         config: [ Debug, Release ]
-        toolset: [ "v145" ]
+        toolset: [ "v145", "v143" ]
 
     steps:
     - uses: actions/checkout@v7
@@ -37,7 +37,20 @@ jobs:
       shell: pwsh
       run: |
         $targetDir = "ext/libyaml"
-        $generator = "Visual Studio 18 2026"
+
+        $ToolsetToGenerator = @{
+          "v145" = "Visual Studio 18 2026"
+          "v143" = "Visual Studio 17 2022"
+          "v142" = "Visual Studio 16 2019"
+          "v141" = "Visual Studio 15 2017"
+          "v140" = "Visual Studio 14 2015"
+        }
+        $toolset = "${{ matrix.toolset }}"
+        if (-not $ToolsetToGenerator.ContainsKey($toolset)) {
+          throw "Unsupported or unmapped toolset: '$toolset'"
+        }
+        $generator = $ToolsetToGenerator[$toolset]
+
         $architecture = if ("${{ matrix.arch }}" -eq "Win32") { "Win32" } else { "x64" }
         $buildDir = "build/${{ matrix.arch }}-${{ matrix.config }}"      
         & cmake -G "$generator" -A "$architecture" -D CMAKE_CONFIGURATION_TYPES="Debug;Release" -D CMAKE_INSTALL_PREFIX="install\${{ matrix.toolset }}\$architecture\${{ matrix.config }}" -S "$targetDir" -B "$buildDir"
@@ -66,5 +79,5 @@ jobs:
         $yaml = gci -r yaml.pdb
         if ($yaml -ne $null) {
           if ($yaml -is [array]) { $yaml = $yaml[0] }
-          copy $yaml "..\_install\ ${{ matrix.toolset }}\$architecture\${{ matrix.config }}\lib"
+          copy $yaml "..\_install\${{ matrix.toolset }}\$architecture\${{ matrix.config }}\lib"
         }
