@@ -54,7 +54,7 @@ jobs:
         }
 
         $vs = $vsList[0]
-        $vsPath = $vs.installationPath.Trim().TrimEnd('\')
+        $installPath = $vs.installationPath.Trim().TrimEnd('\')
         $setupExe = $vs.properties.setupEngineFilePath
         if ([string]::IsNullOrWhiteSpace($setupExe) -or -not (Test-Path -LiteralPath $setupExe)) {
           $setupExe = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\setup.exe"
@@ -63,57 +63,70 @@ jobs:
           throw "setup.exe not found at '$setupExe'."
         }
 
-        $startTime = (Get-Date).AddSeconds(-2)
+        $configPath = Join-Path $env:RUNNER_TEMP "vs2022-post.vsconfig"
+        $logPath = Join-Path $env:RUNNER_TEMP "vs-installer-logs"
+        $startedAt = Get-Date
 
-        $installerArgs = @(
-          "modify",
-          "--installPath", $vsPath,
-          "--add", "Microsoft.VisualStudio.Component.VC.v141.x86.x64",
-          "--quiet",
-          "--norestart"
-        )
+        function Invoke-VSInstaller {
+          param([string[]] $Arguments)
 
-        Write-Host "Running: `"$setupExe`" $($installerArgs -join ' ')"
-        & $setupExe @installerArgs
-        $exitCode = $LASTEXITCODE
-        Write-Host "setup.exe exit code: $exitCode"
-
-        Write-Host "=== Setup / Client Logs Created Since Command Start ==="
-        $logs = Get-ChildItem -Path $env:TEMP -Filter "dd_*.log" -ErrorAction SilentlyContinue |
-          Where-Object {
-            $_.LastWriteTime -ge $startTime -and
-            $_.Name -notlike "dd_BackgroundDownload*"
-          } |
-          Sort-Object LastWriteTime -Descending
-
-        if (-not $logs) {
-          $logs = Get-ChildItem -Path $env:TEMP -Filter "dd_*.log" -ErrorAction SilentlyContinue |
-            Where-Object { $_.Name -notlike "dd_BackgroundDownload*" } |
-            Sort-Object LastWriteTime -Descending |
-            Select-Object -First 3
+          Write-Host "$setupExe $($Arguments -join ' ')"
+          $process = Start-Process -FilePath $setupExe -ArgumentList $Arguments -PassThru -Wait
+          Write-Host "Visual Studio Installer exit code: $($process.ExitCode)"
+          if ($process.ExitCode -notin 0, 3010) {
+            throw "Visual Studio Installer failed with exit code $($process.ExitCode)"
+          }
         }
 
-        foreach ($log in $logs) {
-          Write-Host "--- $($log.FullName) ($($log.LastWriteTime)) ---"
-          Get-Content -LiteralPath $log.FullName -Tail 80 -ErrorAction SilentlyContinue
-        }
+        $component = "Microsoft.VisualStudio.Component.VC.v141.x86.x64"
 
-        if ($exitCode -notin 0, 3010) {
-          throw "setup.exe failed with exit code $exitCode"
-        }
+        try {
+          Write-Host "Adding: $component"
+          Invoke-VSInstaller @(
+            "modify",
+            "--add", $component,
+            "--installPath", "`"$installPath`"",
+            "--passive",
+            "--includeRecommended",
+            "--norestart",
+            "--noUpdateInstaller"
+          )
 
-        $msvcRoot = Join-Path $vsPath "VC\Tools\MSVC"
-        $v141Dirs = @()
-        if (Test-Path -LiteralPath $msvcRoot) {
-          $v141Dirs = @(Get-ChildItem -Path $msvcRoot -Directory -Filter "14.1*" -ErrorAction SilentlyContinue)
-        }
+          Invoke-VSInstaller @(
+            "export",
+            "--config", "`"$configPath`"",
+            "--installPath", "`"$installPath`"",
+            "--passive",
+            "--noUpdateInstaller"
+          )
 
-        if ($v141Dirs.Count -eq 0) {
-          throw "setup.exe exited with $exitCode, but no 14.1* toolset exists under '$msvcRoot'. Check the dd_setup*/dd_client* logs above—v141 may not be available/installable on this VS 2026 runner image."
-        }
+          Write-Host "VS Components after modification:"
+          Get-Content $configPath
 
-        Write-Host "Installed v141 toolset directories:"
-        $v141Dirs | Select-Object -ExpandProperty FullName
+          Write-Host "Added:"
+          $installedComponent = Get-Content $configPath | Select-String $component -SimpleMatch
+          if (-not $installedComponent) {
+            throw "Component $component was not present in the exported Visual Studio configuration"
+          }
+          $installedComponent
+        }
+        finally {
+          $tempPaths = @($env:TEMP, "$env:SystemRoot\Temp") |
+            Select-Object -Unique |
+            Where-Object { Test-Path $_ }
+          $logs = Get-ChildItem $tempPaths -File -Filter "dd_*" |
+            Where-Object LastWriteTime -ge $startedAt |
+            Sort-Object LastWriteTime
+          foreach ($log in $logs) {
+            Copy-Item $log.FullName $logPath
+            Write-Host "::group::$($log.Name)"
+            Get-Content $log.FullName -Tail 200
+            Write-Host "::endgroup::"
+          }
+          if (-not $logs) {
+            Write-Warning "No Visual Studio Installer logs were created in $($tempPaths -join ', ')"
+          }
+        }
 
     - name: Cmake Config
       shell: pwsh
