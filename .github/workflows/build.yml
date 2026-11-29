@@ -120,7 +120,6 @@ jobs:
     needs: build
     runs-on: windows-latest
     steps:
-    steps:
       - uses: actions/checkout@v7
       - name: Download all build artifacts
         uses: actions/download-artifact@v8
