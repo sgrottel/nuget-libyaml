@@ -41,28 +41,79 @@ jobs:
       if: matrix.toolset == 'v141'
       shell: pwsh
       run: |
-        $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
-        $installer = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vs_installer.exe"
+        $ErrorActionPreference = "Stop"
 
-        $vsPath = (& $vswhere -latest -version "[18.0,19.0)" -property installationPath | Select-Object -First 1)
-        if ([string]::IsNullOrWhiteSpace($vsPath)) {
+        $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+        if (-not (Test-Path -LiteralPath $vswhere)) {
+          throw "vswhere.exe not found at '$vswhere'."
+        }
+
+        $vsList = @(& $vswhere -latest -version "[18.0,19.0)" -format json | ConvertFrom-Json)
+        if ($vsList.Count -eq 0) {
           throw "Visual Studio 2026 installation not found."
         }
-        $vsPath = $vsPath.Trim().TrimEnd('\')
 
-        $process = Start-Process -FilePath $installer -ArgumentList @(
+        $vs = $vsList[0]
+        $vsPath = $vs.installationPath.Trim().TrimEnd('\')
+        $setupExe = $vs.properties.setupEngineFilePath
+        if ([string]::IsNullOrWhiteSpace($setupExe) -or -not (Test-Path -LiteralPath $setupExe)) {
+          $setupExe = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\setup.exe"
+        }
+        if (-not (Test-Path -LiteralPath $setupExe)) {
+          throw "setup.exe not found at '$setupExe'."
+        }
+
+        $startTime = (Get-Date).AddSeconds(-2)
+
+        $installerArgs = @(
           "modify",
           "--installPath", $vsPath,
           "--add", "Microsoft.VisualStudio.Component.VC.v141.x86.x64",
           "--quiet",
-          "--wait",
           "--norestart"
-        ) -Wait -PassThru
+        )
 
-        # 3010 means success, reboot required (not needed on ephemeral CI runners)
-        if ($process.ExitCode -notin 0, 3010) {
-          throw "vs_installer.exe failed with exit code $($process.ExitCode)"
+        Write-Host "Running: `"$setupExe`" $($installerArgs -join ' ')"
+        & $setupExe @installerArgs
+        $exitCode = $LASTEXITCODE
+        Write-Host "setup.exe exit code: $exitCode"
+
+        Write-Host "=== Setup / Client Logs Created Since Command Start ==="
+        $logs = Get-ChildItem -Path $env:TEMP -Filter "dd_*.log" -ErrorAction SilentlyContinue |
+          Where-Object {
+            $_.LastWriteTime -ge $startTime -and
+            $_.Name -notlike "dd_BackgroundDownload*"
+          } |
+          Sort-Object LastWriteTime -Descending
+
+        if (-not $logs) {
+          $logs = Get-ChildItem -Path $env:TEMP -Filter "dd_*.log" -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -notlike "dd_BackgroundDownload*" } |
+            Sort-Object LastWriteTime -Descending |
+            Select-Object -First 3
         }
+
+        foreach ($log in $logs) {
+          Write-Host "--- $($log.FullName) ($($log.LastWriteTime)) ---"
+          Get-Content -LiteralPath $log.FullName -Tail 80 -ErrorAction SilentlyContinue
+        }
+
+        if ($exitCode -notin 0, 3010) {
+          throw "setup.exe failed with exit code $exitCode"
+        }
+
+        $msvcRoot = Join-Path $vsPath "VC\Tools\MSVC"
+        $v141Dirs = @()
+        if (Test-Path -LiteralPath $msvcRoot) {
+          $v141Dirs = @(Get-ChildItem -Path $msvcRoot -Directory -Filter "14.1*" -ErrorAction SilentlyContinue)
+        }
+
+        if ($v141Dirs.Count -eq 0) {
+          throw "setup.exe exited with $exitCode, but no 14.1* toolset exists under '$msvcRoot'. Check the dd_setup*/dd_client* logs above—v141 may not be available/installable on this VS 2026 runner image."
+        }
+
+        Write-Host "Installed v141 toolset directories:"
+        $v141Dirs | Select-Object -ExpandProperty FullName
 
     - name: Cmake Config
       shell: pwsh
