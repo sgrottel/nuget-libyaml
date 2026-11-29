@@ -3,7 +3,7 @@ name: MSBuild
 
 on:
   push:
-    branches: [ "main", "github-actions" ]
+    branches: [ "main" ]
   pull_request:
     branches: [ "main" ]
   workflow_dispatch:
@@ -203,7 +203,7 @@ jobs:
     - name: package
       shell: pwsh
       run: |
-        .\makeNuget.ps1 -InputDir b -OutputDir . -BuildVersion 0
+        .\makeNuget.ps1 -InputDir b -OutputDir . -BuildVersion ${{ github.run_number }}
 
     - name: Upload package
       uses: actions/upload-artifact@v7

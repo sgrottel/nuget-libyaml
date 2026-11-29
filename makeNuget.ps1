@@ -11,7 +11,7 @@ param (
     [ValidateNotNullOrEmpty()]
     [string]$OutputDir,
 
-    [int]$BuildVersion = 0
+    [string]$BuildVersion = 0
 )
 
 $ErrorActionPreference = "Stop"
