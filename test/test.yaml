@@ -2,4 +2,3 @@ one: First
 two:
 - 2
 - 2.1
-and: fail!
