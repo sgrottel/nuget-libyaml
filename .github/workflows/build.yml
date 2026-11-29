@@ -233,7 +233,7 @@ jobs:
       - name: Clear build target dir
         shell: pwsh
         run: |
-          rm -Recurse -Force .\test\bin
+          rm -Recurse -Force .\test\bin -ErrorAction Ignore
 
       - name: Restore NuGet
         shell: pwsh
@@ -256,4 +256,9 @@ jobs:
       - name: Run test
         shell: pwsh
         run: |
-          gci .\test\bin -Recurse -Filter *.exe | foreach { Write-Host "Testing" $_; & $_; if ($LASTEXITCODE -ne 0) { throw "Test failed" } }
+          $files = gci .\test\bin -Recurse -Filter *.exe
+          if ($files.length -lt 1)
+          {
+            throw "No test binaries found"
+          }
+          $files | foreach { Write-Host "Testing:" $_; & $_; if ($LASTEXITCODE -ne 0) { throw "Test failed" } }
