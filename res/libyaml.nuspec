@@ -17,6 +17,7 @@ LibYAML covers presenting and parsing processes. Thus LibYAML defines the follow
 Parser, which takes an input stream of bytes and produces a sequence of parsing events.
 Emitter, which takes a sequence of events and produces a stream of bytes.
 </description>
+		<readme>docs\README.md</readme>
 		<summary>A C library for parsing and emitting YAML</summary>
 		<!--<releaseNotes></releaseNotes>-->
 		<copyright></copyright>
@@ -26,8 +27,8 @@ Emitter, which takes a sequence of events and produces a stream of bytes.
 	<!-- content -->
 	<files>
 		<!-- documentation -->
-		<file src="..\clone\License" target="doc\license.txt" />
-		<file src="..\clone\ReadMe.md" target="doc\readme.md" />
+		<file src="..\clone\License" target="docs\license.txt" />
+		<file src="..\clone\ReadMe.md" target="docs\README.md" />
 		<file src="logo.png" target="images\logo.png" />
 
 		<!-- includes -->
