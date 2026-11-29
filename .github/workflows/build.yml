@@ -37,6 +37,32 @@ jobs:
         git -C $targetDir fetch --depth 1 origin $libyaml_git_hash
         git -C $targetDir -c advice.detachedHead=false checkout $libyaml_git_hash
 
+    - name: Install MSVC v141 toolset for Visual Studio 2026
+      if: matrix.toolset == 'v141'
+      shell: pwsh
+      run: |
+        $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+        $installer = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vs_installer.exe"
+
+        $vsPath = & $vswhere -latest -version "[18.0,19.0)" -property installationPath
+        if (-not $vsPath) {
+          throw "Visual Studio 2026 installation not found."
+        }
+
+        $process = Start-Process -FilePath $installer -ArgumentList @(
+          "modify",
+          "--installPath", "`"$vsPath`"",
+          "--add", "Microsoft.VisualStudio.Component.VC.v141.x86.x64",
+          "--quiet",
+          "--wait",
+          "--norestart"
+        ) -Wait -PassThru
+
+        # 3010 means success, reboot required (not needed on ephemeral CI runners)
+        if ($process.ExitCode -notin 0, 3010) {
+          throw "vs_installer.exe failed with exit code $($process.ExitCode)"
+        }
+
     - name: Cmake Config
       shell: pwsh
       run: |
@@ -89,3 +115,20 @@ jobs:
           clone/License
           clone/ReadMe.md
         if-no-files-found: ignore
+
+  package:
+    needs: build
+    runs-on: windows-latest
+    steps:
+    steps:
+      - uses: actions/checkout@v7
+      - name: Download all build artifacts
+        uses: actions/download-artifact@v8
+        with:
+          path: b
+          pattern: my-artifact-*
+          merge-multiple: true
+      - name: Run post-build step
+        shell: pwsh
+        run: |
+          Get-ChildItem b -Recurse -File
