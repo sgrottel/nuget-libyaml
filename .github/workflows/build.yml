@@ -19,10 +19,10 @@ jobs:
         config: [ Debug, Release ]
         toolset: [ "v145", "v143", "v142", "v141" ]
         include:
-          - arch: Win32
-            msvc-arch: Win32
-          - arch: Win64
-            msvc-arch: x64
+        - arch: Win32
+          msvc-arch: Win32
+        - arch: Win64
+          msvc-arch: x64
     steps:
     - uses: actions/checkout@v7
 
@@ -185,14 +185,28 @@ jobs:
     needs: build
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v7
-      - name: Download all build artifacts
-        uses: actions/download-artifact@v8
-        with:
-          path: b
-          pattern: my-artifact-*
-          merge-multiple: true
-      - name: Run post-build step
-        shell: pwsh
-        run: |
-          Get-ChildItem b -Recurse -File
+    - uses: actions/checkout@v7
+
+    - name: Download all build artifacts
+      uses: actions/download-artifact@v8
+      with:
+        path: b
+        pattern: build-*
+        merge-multiple: true
+
+    - name: Run post-build step
+      shell: pwsh
+      run: |
+        Get-ChildItem b -Recurse -File
+
+    - name: package
+      shell: pwsh
+      run: |
+        .\makeNuget.ps1 -InputDir b -OutputDir . -BuildVersion 0
+
+    - name: Upload package
+      uses: actions/upload-artifact@v7
+      with:
+        name: nuget
+        path: |
+          libyaml*.nupkg
