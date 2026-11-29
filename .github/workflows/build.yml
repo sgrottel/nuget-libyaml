@@ -17,8 +17,12 @@ jobs:
       matrix:
         arch: [ Win32, Win64 ]
         config: [ Debug, Release ]
-        toolset: [ "v145", "v143" ]
-
+        toolset: [ "v145", "v143", "v142", "v141" ]
+        include:
+          - arch: Win32
+            msvc-arch: Win32
+          - arch: Win64
+            msvc-arch: x64
     steps:
     - uses: actions/checkout@v7
 
@@ -26,7 +30,7 @@ jobs:
       shell: pwsh
       run: |
         . ./libyaml_reference.ps1
-        $targetDir = "ext/libyaml"
+        $targetDir = "clone"
         New-Item -ItemType Directory -Path $targetDir -Force | Out-Null
         git init $targetDir
         git -C $targetDir remote add origin $libyaml_git_clone_url
@@ -36,18 +40,17 @@ jobs:
     - name: Cmake Config
       shell: pwsh
       run: |
-        $targetDir = "ext/libyaml"
+        $targetDir = "clone"
 
         $generator = "Visual Studio 18 2026"
 
-        $architecture = if ("${{ matrix.arch }}" -eq "Win32") { "Win32" } else { "x64" }
         $buildDir = "build/${{ matrix.arch }}-${{ matrix.config }}"      
         & cmake `
           -G "$generator" `
           -T "${{ matrix.toolset }}" `
-          -A "$architecture" `
+          -A "${{ matrix.msvc-arch }}" `
           -D CMAKE_CONFIGURATION_TYPES="Debug;Release" `
-          -D CMAKE_INSTALL_PREFIX="install\${{ matrix.toolset }}\$architecture\${{ matrix.config }}" `
+          -D CMAKE_INSTALL_PREFIX="install\${{ matrix.toolset }}\${{ matrix.msvc-arch }}\${{ matrix.config }}" `
           -S "$targetDir" `
           -B "$buildDir"
         if ($LastExitCode -ne 0) {
@@ -71,9 +74,18 @@ jobs:
         if ($LastExitCode -ne 0) {
           throw "Exec: $ErrorMessage"
         }
-        $architecture = if ("${{ matrix.arch }}" -eq "Win32") { "Win32" } else { "x64" }
         $yaml = gci -r yaml.pdb
         if ($yaml -ne $null) {
           if ($yaml -is [array]) { $yaml = $yaml[0] }
-          copy $yaml "..\install\${{ matrix.toolset }}\$architecture\${{ matrix.config }}\lib"
+          copy $yaml "install\${{ matrix.toolset }}\${{ matrix.msvc-arch }}\${{ matrix.config }}\lib"
         }
+
+    - name: Upload build artifacts
+      uses: actions/upload-artifact@v7
+      with:
+        name: build-${{ matrix.toolset }}-${{ matrix.arch }}-${{ matrix.config }}
+        path: |
+          install/**/*.*
+          clone/License
+          clone/ReadMe.md
+        if-no-files-found: ignore
