@@ -180,6 +180,7 @@ jobs:
           clone/License
           clone/ReadMe.md
         if-no-files-found: ignore
+        retention-days: 1
 
   package:
     needs: build
